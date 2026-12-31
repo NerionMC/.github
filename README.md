@@ -16,7 +16,7 @@ Le dépôt fournit `mvnw`, `.java-version`, `.releaserc.json` et un jar `target/
 
 ## Revue par Claude
 
-Elle utilise l'abonnement Claude de la personne qui a créé le jeton, et ses limites. Pour ne jamais rien payer en plus, laisser les crédits d'utilisation désactivés dans [les réglages Claude](https://claude.ai/settings/usage).
+Elle utilise l'abonnement Claude de la personne qui a créé le jeton, et ses limites. Le modèle est Haiku, le plus léger, pour peu entamer ces limites (`--model` dans `revue.yml`). Pour ne jamais rien payer en plus, laisser les crédits d'utilisation désactivés dans [les réglages Claude](https://claude.ai/settings/usage).
 
 1. `claude setup-token` donne un jeton valable un an.
 2. L'enregistrer dans chaque dépôt : `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R NerionMC/<dépôt>`.
