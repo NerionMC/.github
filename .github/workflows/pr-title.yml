@@ -1,0 +1,18 @@
+name: Titre de PR partagé
+
+on:
+  workflow_call:
+
+permissions:
+  pull-requests: read
+
+jobs:
+  titre:
+    name: Conventional Commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Le titre devient le message du commit de fusion : c'est lui qui décide de la version.
+      - uses: amannn/action-semantic-pull-request@b0fd9c20aede61f407aa35cbbc880859a51ceac5 # v6.1.5
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

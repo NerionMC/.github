@@ -1,0 +1,92 @@
+name: CI partagée
+
+# Appelée par chaque plugin (voir README.md). Le contexte github est celui du dépôt appelant.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: Compilation et style
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+          cache: maven
+      - name: Compiler, tester et contrôler le style
+        run: ./mvnw -B -ntp verify
+      - name: Garder le jar pour l'essayer
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ github.event.repository.name }}-pr
+          path: target/${{ github.event.repository.name }}-*.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  secrets:
+    name: Recherche de secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # un secret retiré par un commit suivant reste dans l'historique
+          persist-credentials: false
+      # Le binaire, et non gitleaks-action, qui demande une licence pour les organisations.
+      - name: Installer Gitleaks
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check
+          tar xzf gitleaks.tar.gz gitleaks
+          cat > gitleaks.toml <<'TOML'
+          [extend]
+          useDefault = true
+
+          [[rules]]
+          id = "discord-webhook"
+          description = "Webhook Discord"
+          regex = '''https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d{17,20}/[A-Za-z0-9_-]{60,}'''
+          keywords = ["webhooks/"]
+          TOML
+      - name: Chercher des secrets
+        run: '"$RUNNER_TEMP/gitleaks" git --config "$RUNNER_TEMP/gitleaks.toml" --redact --no-banner --verbose .'
+
+  # Seulement le groupe "outils" de dependabot.yml (Maven, Checkstyle, JUnit) : rien qui parte sur les serveurs.
+  # github.actor : si quelqu'un d'autre pousse sur la branche de Dependabot, la fusion redevient manuelle.
+  dependabot:
+    name: Fusion des outils à jour
+    needs: [verifier, secrets]
+    if: >-
+      github.event_name == 'pull_request'
+      && github.actor == 'dependabot[bot]'
+      && github.event.pull_request.user.login == 'dependabot[bot]'
+      && startsWith(github.head_ref, 'dependabot/maven/outils-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Fusionner en squash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.html_url }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: gh pr merge "$PR" --squash --match-head-commit "$COMMIT"

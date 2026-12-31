@@ -1,0 +1,42 @@
+name: Release partagée
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publier
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # semantic-release lit les tags et tout l'historique
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Vérifier le code
+        run: ./mvnw -B -ntp verify
+      # Calcule la version, compile le jar avec, pose le tag et crée la release (.releaserc.json).
+      - name: Publier la release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          npx --yes
+          --package semantic-release@26.0.3
+          --package @semantic-release/exec@8.0.1
+          --package conventional-changelog-conventionalcommits@10.4.3
+          semantic-release

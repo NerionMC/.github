@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Une PR par mois, à fusionner à la main : ces actions servent à tous les plugins.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
